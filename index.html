@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>JobTrack Pro — Aishwarya Khatawkar</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #F0F5FF; min-height: 100vh; }
+  input, select, textarea, button { font-family: inherit; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid #378ADD; outline-offset: 1px; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #F0F5FF; }
+  ::-webkit-scrollbar-thumb { background: #B5D4F4; border-radius: 3px; }
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 1000; display: flex; align-items: center; justify-content: center; }
+  .modal { background: #fff; border-radius: 16px; padding: 28px 32px; width: 520px; max-height: 90vh; overflow-y: auto; box-shadow: 0 8px 40px rgba(0,0,0,0.18); }
+  .modal h2 { font-size: 18px; font-weight: 700; color: #1A3A6B; margin-bottom: 20px; }
+  .field { margin-bottom: 14px; }
+  .field label { font-size: 13px; font-weight: 600; color: #334455; display: block; margin-bottom: 4px; }
+  .field input, .field select, .field textarea { width: 100%; padding: 8px 12px; border: 1.5px solid #C8D8F0; border-radius: 8px; font-size: 14px; }
+  .field textarea { resize: vertical; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .btn-primary { background: #1A3A6B; color: #fff; border: none; border-radius: 8px; padding: 9px 22px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .btn-secondary { background: #fff; color: #334; border: 1.5px solid #C8D8F0; border-radius: 8px; padding: 9px 22px; font-size: 14px; cursor: pointer; }
+  .btn-yellow { background: #FFD700; color: #1A3A6B; border: none; border-radius: 8px; padding: 9px 18px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .btn-light { background: #E6F1FB; color: #185FA5; border: 1.5px solid #B5D4F4; border-radius: 8px; padding: 9px 18px; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .btn-sm-edit { background: #E6F1FB; border: none; border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; color: #185FA5; font-weight: 600; }
+  .btn-sm-del { background: #FEF2F2; border: none; border-radius: 6px; padding: 4px 10px; font-size: 12px; cursor: pointer; color: #A32D2D; font-weight: 600; }
+  .card { background: #fff; border: 1.5px solid #D6E4F5; border-radius: 14px; padding: 18px 22px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { padding: 12px 14px; text-align: left; font-weight: 700; color: #1A3A6B; cursor: pointer; white-space: nowrap; user-select: none; background: #F0F5FF; border-bottom: 2px solid #D6E4F5; }
+  td { padding: 11px 14px; border-bottom: 1px solid #EEF3FA; }
+  tr:nth-child(even) td { background: #FAFCFF; }
+  tr:hover td { background: #EEF6FF; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef, useMemo } = React;
+
+const STATUSES = ["Applied","Screening","Interview","Offer","Rejected","Withdrawn"];
+const STATUS_COLORS = {
+  Applied:   { bg:"#EBF4FF", text:"#1A56A5", border:"#B5D4F4" },
+  Screening: { bg:"#FFF8E1", text:"#7B5800", border:"#FAC775" },
+  Interview: { bg:"#E8F5E9", text:"#2E6B10", border:"#C0DD97" },
+  Offer:     { bg:"#E6FFFA", text:"#0F6E56", border:"#5DCAA5" },
+  Rejected:  { bg:"#FEF2F2", text:"#A32D2D", border:"#F09595" },
+  Withdrawn: { bg:"#F5F5F5", text:"#555555", border:"#CCCCCC" },
+};
+
+const INITIAL_JOBS = [
+  { id:1,  company:"Intuitive Surgical",  role:"Category Manager",            location:"Sunnyvale, CA",  salary:145000, status:"Interview", applied:"2025-05-01", notes:"Personal referral via Rebecca. HM: BK. Medical device. Strong fit with electromechanical sourcing background.", priority:"High",   remote:"Hybrid"   },
+  { id:2,  company:"Amazon (OneMHS)",     role:"Category Manager L5",         location:"Houston, TX",    salary:155000, status:"Interview", applied:"2025-04-20", notes:"Loop completed. Awaiting decision. Christina Coquillard (TA). Strong LP story bank prepared.", priority:"High",   remote:"Hybrid"   },
+  { id:3,  company:"Holtec International",role:"Supply Chain Engineer II",    location:"Camden, NJ",     salary:95000,  status:"Offer",    applied:"2025-04-10", notes:"Offer received. Pending deadline extension & H-1B sponsorship confirmation from Arlenne Schweiger.", priority:"Medium", remote:"On-site"  },
+  { id:4,  company:"Apple",               role:"Global Supply Manager",       location:"Cupertino, CA",  salary:160000, status:"Applied",  applied:"2025-03-15", notes:"Targeted GSM role. Tailored resume submitted.",                                                   priority:"High",   remote:"On-site"  },
+  { id:5,  company:"Ford Motor Company",  role:"Global Supply Manager",       location:"Dearborn, MI",   salary:115000, status:"Applied",  applied:"2025-03-20", notes:"Energy & Engine Castings Buyer role. Favorable — close to Detroit.",                              priority:"High",   remote:"Hybrid"   },
+  { id:6,  company:"Cummins",             role:"Sourcing Manager",            location:"Columbus, IN",   salary:110000, status:"Applied",  applied:"2025-04-01", notes:"Good commodity fit: engines, castings, electromechanical.",                                        priority:"Medium", remote:"Hybrid"   },
+  { id:7,  company:"Microsoft",           role:"Category Manager",            location:"Redmond, WA",    salary:150000, status:"Applied",  applied:"2025-04-25", notes:"Met CPO-level contact at ISM World 2026. LinkedIn follow-up sent.",                              priority:"Medium", remote:"Hybrid"   },
+  { id:8,  company:"Qualcomm",            role:"Senior Procurement Manager",  location:"San Diego, CA",  salary:140000, status:"Screening",applied:"2025-04-28", notes:"Networking contact at ISM World. Strong tech-adjacent fit.",                                     priority:"Medium", remote:"Hybrid"   },
+  { id:9,  company:"ThermoFisher",        role:"Global Category Manager",     location:"Waltham, MA",    salary:130000, status:"Applied",  applied:"2025-05-05", notes:"Med/lab-adjacent supply chain. ISM World contact.",                                              priority:"Medium", remote:"Hybrid"   },
+];
+
+const LEADS = [
+  { company:"Tesla",              role:"Global Supply Manager – Electromechanical", location:"Austin, TX",       salary:"$140–165K", fit:"High",   reason:"Motors, sensors, drives commodity depth matches your Atlas Copco background directly. Active GSM hiring." },
+  { company:"Medtronic",          role:"Sr. Category Manager",                       location:"Minneapolis, MN",  salary:"$130–155K", fit:"High",   reason:"Medical device + direct/indirect sourcing. Complements Intuitive Surgical positioning strongly." },
+  { company:"GE Aerospace",       role:"Commodity Manager – Castings",               location:"Cincinnati, OH",   salary:"$120–145K", fit:"High",   reason:"Aluminum castings depth from Germany chapter (gravity die casting, $2M savings) is a direct match." },
+  { company:"Stryker",            role:"Global Category Manager",                    location:"Kalamazoo, MI",    salary:"$125–150K", fit:"High",   reason:"Medical device OEM, Michigan-based (close to Detroit), strong H-1B sponsorship track record." },
+  { company:"Boston Scientific",  role:"Global Sourcing Manager",                    location:"Marlborough, MA",  salary:"$125–148K", fit:"High",   reason:"Med-tech, precision machined components. Proven H-1B sponsor with STEM OPT accommodation history." },
+  { company:"Honeywell",          role:"Senior Supply Manager",                      location:"Charlotte, NC",    salary:"$120–140K", fit:"Medium", reason:"Industrial OEM with active OPT/H-1B program. Global procurement operations." },
+  { company:"Rockwell Automation",role:"Category Manager – Direct Materials",        location:"Milwaukee, WI",    salary:"$115–135K", fit:"Medium", reason:"Electromechanical components. Midwest location. Strong sponsorship track record." },
+  { company:"Caterpillar",        role:"Supply Chain Manager",                       location:"Peoria, IL",       salary:"$115–135K", fit:"Medium", reason:"Castings, forgings, machined parts — direct commodity overlap with Atlas Copco experience." },
+];
+
+function StatusBadge({ status }) {
+  const c = STATUS_COLORS[status] || STATUS_COLORS["Applied"];
+  return <span style={{ background:c.bg, color:c.text, border:`1px solid ${c.border}`, borderRadius:20, padding:"2px 10px", fontSize:12, fontWeight:600, whiteSpace:"nowrap" }}>{status}</span>;
+}
+
+function PriorityDot({ priority }) {
+  const colors = { High:"#E24B4A", Medium:"#EF9F27", Low:"#639922" };
+  return <span style={{ display:"inline-block", width:8, height:8, borderRadius:"50%", background:colors[priority]||"#888", marginRight:5, verticalAlign:"middle" }} />;
+}
+
+function Modal({ job, onClose, onSave }) {
+  const blank = { company:"", role:"", location:"", salary:"", status:"Applied", applied:new Date().toISOString().slice(0,10), notes:"", priority:"Medium", remote:"Hybrid" };
+  const [form, setForm] = useState(job || blank);
+  const set = (k,v) => setForm(f => ({...f,[k]:v}));
+  return (
+    <div className="overlay" onClick={e => e.target===e.currentTarget && onClose()}>
+      <div className="modal">
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:20 }}>
+          <h2 style={{ margin:0 }}>{job ? "Edit Application" : "Add Application"}</h2>
+          <button onClick={onClose} style={{ background:"none", border:"none", fontSize:24, cursor:"pointer", color:"#888", lineHeight:1 }}>×</button>
+        </div>
+        {[["Company","company"],["Role","role"],["Location","location"]].map(([label,key]) => (
+          <div className="field" key={key}>
+            <label>{label}</label>
+            <input value={form[key]} onChange={e=>set(key,e.target.value)} />
+          </div>
+        ))}
+        <div className="grid2">
+          <div className="field" style={{marginBottom:0}}><label>Salary ($)</label><input type="number" value={form.salary} onChange={e=>set("salary",e.target.value)} /></div>
+          <div className="field" style={{marginBottom:0}}><label>Applied Date</label><input type="date" value={form.applied} onChange={e=>set("applied",e.target.value)} /></div>
+          <div className="field" style={{marginBottom:0}}><label>Status</label><select value={form.status} onChange={e=>set("status",e.target.value)}>{STATUSES.map(s=><option key={s}>{s}</option>)}</select></div>
+          <div className="field" style={{marginBottom:0}}><label>Priority</label><select value={form.priority} onChange={e=>set("priority",e.target.value)}>{["High","Medium","Low"].map(p=><option key={p}>{p}</option>)}</select></div>
+          <div className="field" style={{marginBottom:0}}><label>Work Mode</label><select value={form.remote} onChange={e=>set("remote",e.target.value)}>{["On-site","Hybrid","Remote"].map(r=><option key={r}>{r}</option>)}</select></div>
+        </div>
+        <div className="field" style={{marginTop:14}}>
+          <label>Notes</label>
+          <textarea value={form.notes} onChange={e=>set("notes",e.target.value)} rows={3} />
+        </div>
+        <div style={{ display:"flex", gap:10, justifyContent:"flex-end", marginTop:6 }}>
+          <button className="btn-secondary" onClick={onClose}>Cancel</button>
+          <button className="btn-primary" onClick={()=>onSave(form)}>Save</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [jobs, setJobs] = useState(() => {
+    try { const s = localStorage.getItem("jt_jobs"); return s ? JSON.parse(s) : INITIAL_JOBS; } catch { return INITIAL_JOBS; }
+  });
+  const saveJobs = (list) => { setJobs(list); try { localStorage.setItem("jt_jobs", JSON.stringify(list)); } catch {} };
+
+  const [tab, setTab]             = useState("dashboard");
+  const [modal, setModal]         = useState(null);
+  const [sortBy, setSortBy]       = useState("applied");
+  const [sortDir, setSortDir]     = useState("desc");
+  const [filterStatus, setFilterStatus]   = useState("All");
+  const [filterPriority, setFilterPriority] = useState("All");
+  const [search, setSearch]       = useState("");
+  const fileRef = useRef();
+
+  const saveJob = (form) => {
+    const updated = form.id
+      ? jobs.map(j => j.id===form.id ? {...form, salary:Number(form.salary)} : j)
+      : [...jobs, {...form, id:Math.max(0,...jobs.map(j=>j.id))+1, salary:Number(form.salary)}];
+    saveJobs(updated);
+    setModal(null);
+  };
+  const deleteJob = (id) => saveJobs(jobs.filter(j=>j.id!==id));
+
+  const statusCounts = useMemo(() => {
+    const c = {}; STATUSES.forEach(s=>c[s]=0);
+    jobs.forEach(j=>c[j.status]=(c[j.status]||0)+1); return c;
+  }, [jobs]);
+
+  const avgSalary = useMemo(() => {
+    const w = jobs.filter(j=>j.salary>0);
+    return w.length ? Math.round(w.reduce((a,j)=>a+j.salary,0)/w.length) : 0;
+  }, [jobs]);
+
+  const activeCount = jobs.filter(j=>!["Rejected","Withdrawn"].includes(j.status)).length;
+  const responseRate = jobs.length ? Math.round(((statusCounts["Screening"]+statusCounts["Interview"]+statusCounts["Offer"])/jobs.length)*100) : 0;
+
+  const filteredJobs = useMemo(() => {
+    let list = [...jobs];
+    if (filterStatus!=="All") list = list.filter(j=>j.status===filterStatus);
+    if (filterPriority!=="All") list = list.filter(j=>j.priority===filterPriority);
+    if (search) { const q=search.toLowerCase(); list=list.filter(j=>j.company.toLowerCase().includes(q)||j.role.toLowerCase().includes(q)||j.location.toLowerCase().includes(q)); }
+    list.sort((a,b) => {
+      let va=a[sortBy], vb=b[sortBy];
+      if (sortBy==="salary") { va=Number(va); vb=Number(vb); }
+      if (va<vb) return sortDir==="asc"?-1:1;
+      if (va>vb) return sortDir==="asc"?1:-1;
+      return 0;
+    });
+    return list;
+  }, [jobs, filterStatus, filterPriority, search, sortBy, sortDir]);
+
+  const toggleSort = (col) => { if (sortBy===col) setSortDir(d=>d==="asc"?"desc":"asc"); else { setSortBy(col); setSortDir("asc"); } };
+
+  const exportCSV = () => {
+    const headers = ["Company","Role","Location","Salary","Status","Priority","Remote","Applied","Notes"];
+    const rows = jobs.map(j=>[j.company,j.role,j.location,j.salary,j.status,j.priority,j.remote,j.applied,`"${j.notes.replace(/"/g,'""')}"`]);
+    const csv = [headers,...rows].map(r=>r.join(",")).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+    a.download = "job_applications.csv"; a.click();
+  };
+
+  const importCSV = (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const lines = ev.target.result.split("\n").slice(1).filter(Boolean);
+      let maxId = Math.max(0,...jobs.map(j=>j.id));
+      const newJobs = lines.map(line => {
+        const cols = line.match(/(".*?"|[^,]+)(?=,|$)/g)||[];
+        const clean = s => s ? s.replace(/^"|"$/g,"").replace(/""/g,'"').trim() : "";
+        maxId++;
+        return { id:maxId, company:clean(cols[0]), role:clean(cols[1]), location:clean(cols[2]),
+          salary:Number(clean(cols[3]))||0, status:STATUSES.includes(clean(cols[4]))?clean(cols[4]):"Applied",
+          priority:["High","Medium","Low"].includes(clean(cols[5]))?clean(cols[5]):"Medium",
+          remote:clean(cols[6])||"Hybrid", applied:clean(cols[7])||new Date().toISOString().slice(0,10), notes:clean(cols[8])||"" };
+      }).filter(j=>j.company);
+      saveJobs([...jobs,...newJobs]); e.target.value="";
+    };
+    reader.readAsText(file);
+  };
+
+  const locationGroups = useMemo(() => {
+    const g = {}; jobs.forEach(j=>{ const s=j.location.split(",").pop().trim(); g[s]=(g[s]||0)+1; });
+    return Object.entries(g).sort((a,b)=>b[1]-a[1]);
+  }, [jobs]);
+
+  const pipelineData = [
+    { label:"Applied",   count:statusCounts["Applied"],   color:"#378ADD" },
+    { label:"Screening", count:statusCounts["Screening"], color:"#EF9F27" },
+    { label:"Interview", count:statusCounts["Interview"], color:"#639922" },
+    { label:"Offer",     count:statusCounts["Offer"],     color:"#1D9E75" },
+    { label:"Rejected",  count:statusCounts["Rejected"],  color:"#E24B4A" },
+  ];
+  const maxP = Math.max(...pipelineData.map(d=>d.count),1);
+
+  const navBtn = (t, label) => (
+    <button onClick={()=>setTab(t)} style={{ padding:"8px 18px", border:"none", borderRadius:8, cursor:"pointer", fontWeight:600, fontSize:14, background:tab===t?"#FFD700":"transparent", color:tab===t?"#1A3A6B":"#B0C8E8", transition:"all 0.15s" }}>{label}</button>
+  );
+
+  return (
+    <div style={{ background:"#F0F5FF", minHeight:"100vh" }}>
+      {modal && <Modal job={modal==="new"?null:modal} onClose={()=>setModal(null)} onSave={saveJob} />}
+
+      {/* HEADER */}
+      <div style={{ background:"#1A3A6B", padding:"0 28px", position:"sticky", top:0, zIndex:100 }}>
+        <div style={{ maxWidth:1100, margin:"0 auto", display:"flex", alignItems:"center", justifyContent:"space-between", height:60 }}>
+          <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+            <div style={{ background:"#FFD700", borderRadius:8, width:32, height:32, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18 }}>📋</div>
+            <span style={{ color:"#fff", fontWeight:800, fontSize:18 }}>JobTrack Pro</span>
+            <span style={{ color:"#7AA8E0", fontSize:13, marginLeft:4 }}>— Aishwarya Khatawkar</span>
+          </div>
+          <div style={{ display:"flex", gap:4 }}>
+            {navBtn("dashboard","📊 Dashboard")}
+            {navBtn("applications","📋 Applications")}
+            {navBtn("leads","💡 Leads")}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ maxWidth:1100, margin:"0 auto", padding:"24px 16px" }}>
+
+        {/* ── DASHBOARD ── */}
+        {tab==="dashboard" && <>
+          {/* KPI Row */}
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:14, marginBottom:20 }}>
+            {[
+              { label:"Total Applied",   value:jobs.length,              icon:"📨", bg:"#E6F1FB", border:"#378ADD", text:"#185FA5" },
+              { label:"Active Pipeline", value:activeCount,              icon:"⚡", bg:"#FAEEDA", border:"#EF9F27", text:"#7B5800" },
+              { label:"Interviews",      value:statusCounts["Interview"],icon:"🎤", bg:"#EAF3DE", border:"#639922", text:"#2E6B10" },
+              { label:"Offers",          value:statusCounts["Offer"],    icon:"🏆", bg:"#E1F5EE", border:"#1D9E75", text:"#0F6E56" },
+            ].map(c=>(
+              <div key={c.label} style={{ background:c.bg, border:`2px solid ${c.border}`, borderRadius:14, padding:"16px 20px" }}>
+                <div style={{ fontSize:22, marginBottom:6 }}>{c.icon}</div>
+                <div style={{ fontSize:30, fontWeight:800, color:c.text }}>{c.value}</div>
+                <div style={{ fontSize:13, color:c.text, opacity:0.8, marginTop:2 }}>{c.label}</div>
+              </div>
+            ))}
+          </div>
+
+          <div style={{ display:"grid", gridTemplateColumns:"1.4fr 1fr", gap:16, marginBottom:16 }}>
+            {/* Pipeline */}
+            <div className="card">
+              <h3 style={{ fontSize:15, fontWeight:700, color:"#1A3A6B", marginBottom:16 }}>Application Pipeline</h3>
+              {pipelineData.map(d=>(
+                <div key={d.label} style={{ marginBottom:12 }}>
+                  <div style={{ display:"flex", justifyContent:"space-between", marginBottom:4 }}>
+                    <span style={{ fontSize:13, fontWeight:600, color:"#334455" }}>{d.label}</span>
+                    <span style={{ fontSize:13, fontWeight:700, color:d.color }}>{d.count}</span>
+                  </div>
+                  <div style={{ height:8, background:"#EEF3FA", borderRadius:6, overflow:"hidden" }}>
+                    <div style={{ height:"100%", width:`${(d.count/maxP)*100}%`, background:d.color, borderRadius:6 }} />
+                  </div>
+                </div>
+              ))}
+              <div style={{ marginTop:16, paddingTop:14, borderTop:"1px solid #E8EEF8" }}>
+                <div style={{ display:"flex", justifyContent:"space-between", marginBottom:6 }}>
+                  <span style={{ fontSize:13, color:"#667788" }}>Avg. Target Salary</span>
+                  <span style={{ fontSize:14, fontWeight:700, color:"#1A3A6B" }}>${avgSalary.toLocaleString()}</span>
+                </div>
+                <div style={{ display:"flex", justifyContent:"space-between" }}>
+                  <span style={{ fontSize:13, color:"#667788" }}>Response Rate</span>
+                  <span style={{ fontSize:14, fontWeight:700, color:"#2E6B10" }}>{responseRate}%</span>
+                </div>
+              </div>
+            </div>
+            {/* Location */}
+            <div className="card">
+              <h3 style={{ fontSize:15, fontWeight:700, color:"#1A3A6B", marginBottom:16 }}>By Location</h3>
+              {locationGroups.map(([state,count])=>(
+                <div key={state} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", padding:"7px 0", borderBottom:"1px solid #EEF3FA" }}>
+                  <span style={{ fontSize:13, color:"#334455" }}>{state}</span>
+                  <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+                    <div style={{ height:6, width:count*20, background:"#FFD700", borderRadius:3, minWidth:8 }} />
+                    <span style={{ fontSize:13, fontWeight:700, color:"#1A3A6B", minWidth:16 }}>{count}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Priority actions */}
+          <div className="card">
+            <h3 style={{ fontSize:15, fontWeight:700, color:"#1A3A6B", marginBottom:14 }}>High Priority — Action Items</h3>
+            {jobs.filter(j=>j.priority==="High").map(j=>(
+              <div key={j.id} style={{ display:"flex", alignItems:"center", gap:12, padding:"10px 0", borderBottom:"1px solid #EEF3FA" }}>
+                <div style={{ width:36, height:36, borderRadius:8, background:"#E6F1FB", display:"flex", alignItems:"center", justifyContent:"center", fontSize:15, fontWeight:700, color:"#185FA5", flexShrink:0 }}>
+                  {j.company[0]}
+                </div>
+                <div style={{ flex:1, minWidth:0 }}>
+                  <div style={{ fontSize:14, fontWeight:700, color:"#1A3A6B", whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{j.company} — {j.role}</div>
+                  <div style={{ fontSize:12, color:"#667788", marginTop:2 }}>{j.location} · Applied {j.applied}</div>
+                </div>
+                <StatusBadge status={j.status} />
+                <button className="btn-sm-edit" onClick={()=>setModal(j)}>Edit</button>
+              </div>
+            ))}
+          </div>
+        </>}
+
+        {/* ── APPLICATIONS ── */}
+        {tab==="applications" && <>
+          <div style={{ display:"flex", gap:10, marginBottom:16, flexWrap:"wrap", alignItems:"center" }}>
+            <input placeholder="Search company, role, location…" value={search} onChange={e=>setSearch(e.target.value)}
+              style={{ flex:1, minWidth:200, padding:"9px 14px", border:"1.5px solid #C8D8F0", borderRadius:8, fontSize:14 }} />
+            <select value={filterStatus} onChange={e=>setFilterStatus(e.target.value)} style={{ padding:"9px 14px", border:"1.5px solid #C8D8F0", borderRadius:8, fontSize:14 }}>
+              <option>All</option>{STATUSES.map(s=><option key={s}>{s}</option>)}
+            </select>
+            <select value={filterPriority} onChange={e=>setFilterPriority(e.target.value)} style={{ padding:"9px 14px", border:"1.5px solid #C8D8F0", borderRadius:8, fontSize:14 }}>
+              <option>All</option>{["High","Medium","Low"].map(p=><option key={p}>{p}</option>)}
+            </select>
+            <button className="btn-primary" onClick={()=>setModal("new")}>+ Add</button>
+            <button className="btn-yellow" onClick={exportCSV}>⬇ Export CSV</button>
+            <button className="btn-light" onClick={()=>fileRef.current.click()}>⬆ Import CSV</button>
+            <input ref={fileRef} type="file" accept=".csv" style={{ display:"none" }} onChange={importCSV} />
+          </div>
+          <div style={{ fontSize:13, color:"#667788", marginBottom:10 }}>{filteredJobs.length} of {jobs.length} applications · Data auto-saved in browser</div>
+          <div className="card" style={{ padding:0, overflow:"hidden" }}>
+            <div style={{ overflowX:"auto" }}>
+              <table>
+                <thead>
+                  <tr>
+                    {[["company","Company"],["role","Role"],["location","Location"],["salary","Salary"],["status","Status"],["priority","Priority"],["applied","Applied"]].map(([k,l])=>(
+                      <th key={k} onClick={()=>toggleSort(k)}>{l}{sortBy===k?(sortDir==="asc"?" ↑":" ↓"):""}</th>
+                    ))}
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredJobs.map(j=>(
+                    <tr key={j.id}>
+                      <td style={{ fontWeight:700, color:"#1A3A6B" }}>{j.company}</td>
+                      <td style={{ color:"#334455" }}>{j.role}</td>
+                      <td style={{ color:"#556677" }}>{j.location}</td>
+                      <td style={{ color:"#2E6B10", fontWeight:700 }}>{j.salary?`$${Number(j.salary).toLocaleString()}`:"—"}</td>
+                      <td><StatusBadge status={j.status} /></td>
+                      <td><PriorityDot priority={j.priority} />{j.priority}</td>
+                      <td style={{ color:"#556677" }}>{j.applied}</td>
+                      <td>
+                        <div style={{ display:"flex", gap:6 }}>
+                          <button className="btn-sm-edit" onClick={()=>setModal(j)}>Edit</button>
+                          <button className="btn-sm-del" onClick={()=>deleteJob(j.id)}>Del</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {filteredJobs.length===0 && <div style={{ padding:32, textAlign:"center", color:"#888" }}>No applications match your filters.</div>}
+            </div>
+          </div>
+          <div style={{ marginTop:10, fontSize:12, color:"#999" }}>CSV format: Company, Role, Location, Salary, Status, Priority, Remote, Applied (YYYY-MM-DD), Notes</div>
+        </>}
+
+        {/* ── LEADS ── */}
+        {tab==="leads" && <>
+          <div style={{ marginBottom:18 }}>
+            <h2 style={{ fontSize:18, fontWeight:800, color:"#1A3A6B", marginBottom:6 }}>AI-Generated Job Leads</h2>
+            <p style={{ color:"#667788", fontSize:14 }}>Curated matches based on your supply chain background, OPT/H-1B requirements, and commodity expertise.</p>
+          </div>
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
+            {LEADS.map((lead,i)=>(
+              <div key={i} className="card" style={{ borderLeft:`4px solid ${lead.fit==="High"?"#1D9E75":"#EF9F27"}` }}>
+                <div style={{ display:"flex", justifyContent:"space-between", alignItems:"flex-start", marginBottom:8 }}>
+                  <div>
+                    <div style={{ fontSize:15, fontWeight:800, color:"#1A3A6B" }}>{lead.company}</div>
+                    <div style={{ fontSize:13, fontWeight:600, color:"#334455", marginTop:2 }}>{lead.role}</div>
+                  </div>
+                  <span style={{ background:lead.fit==="High"?"#E1F5EE":"#FAEEDA", color:lead.fit==="High"?"#0F6E56":"#7B5800", border:`1px solid ${lead.fit==="High"?"#5DCAA5":"#FAC775"}`, borderRadius:20, padding:"2px 10px", fontSize:11, fontWeight:700, whiteSpace:"nowrap" }}>{lead.fit} Fit</span>
+                </div>
+                <div style={{ fontSize:12, color:"#778899", marginBottom:10 }}>📍 {lead.location} &nbsp;·&nbsp; 💰 {lead.salary}</div>
+                <div style={{ fontSize:13, color:"#445566", lineHeight:1.55, marginBottom:14, background:"#F5F8FF", borderRadius:8, padding:"8px 12px" }}>{lead.reason}</div>
+                <button className="btn-primary" style={{ width:"100%", padding:"8px" }} onClick={()=>{
+                  const newJob = { id:Math.max(0,...jobs.map(j=>j.id))+1, company:lead.company, role:lead.role, location:lead.location,
+                    salary:parseInt(lead.salary.replace(/\D/g,""))||0, status:"Applied", applied:new Date().toISOString().slice(0,10),
+                    notes:`Lead: ${lead.reason}`, priority:lead.fit==="High"?"High":"Medium", remote:"Hybrid" };
+                  saveJobs([...jobs,newJob]); setTab("applications");
+                }}>+ Add to Applications</button>
+              </div>
+            ))}
+          </div>
+        </>}
+
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
